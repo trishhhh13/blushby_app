@@ -1,51 +1,157 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Spacing } from '@/constants/theme';
-import { CURRENT_USER } from '@/data/mockSocial';
+import { useAuth } from '@/context/authContext';
 import { useTheme } from '@/hooks/useTheme';
 
-const GENDERS = ['Female', 'Male', 'Other'] as const;
-const LOOKING_FOR = ['Any', 'Male', 'Female'] as const;
+const GENDERS = [
+  { label: 'Female', value: 'female' },
+  { label: 'Male', value: 'male' },
+  { label: 'Other', value: 'other' },
+] as const;
+
+const LOOKING_FOR = [
+  { label: 'Any', value: 'any' },
+  { label: 'Male', value: 'male' },
+  { label: 'Female', value: 'female' },
+] as const;
+
+function parseList(text: string): string[] {
+  return text
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function formatGender(value?: string | null) {
+  if (!value) return '—';
+  const lower = value.toLowerCase();
+  if (lower === 'girl' || lower === 'female') return 'Female';
+  if (lower === 'boy' || lower === 'male') return 'Male';
+  if (lower === 'any') return 'Any';
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
 
 export default function ProfileScreen() {
   const colors = useTheme();
-  const [isEditing, setIsEditing] = useState(false);
-  const [fullName, setFullName] = useState(CURRENT_USER.name);
-  const [handle, setHandle] = useState(CURRENT_USER.handle);
-  const [gender, setGender] = useState<(typeof GENDERS)[number]>('Female');
-  const [age, setAge] = useState('23');
-  const [lookingFor, setLookingFor] = useState<(typeof LOOKING_FOR)[number]>('Any');
-  const [ageRange, setAgeRange] = useState('20–28');
-  const [preferredCountries, setPreferredCountries] = useState('India, Japan, France');
-  const [excludedCountries, setExcludedCountries] = useState('None');
-  const [bio, setBio] = useState(CURRENT_USER.bio);
-  const [hobbies, setHobbies] = useState('Photography, Music, Journaling');
-  const [intent, setIntent] = useState('Meaningful conversations');
-  const [location, setLocation] = useState('Mumbai, India');
+  const { user, saveProfile, signOut, deleteAccount } = useAuth();
 
-  const initials = fullName
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('') || CURRENT_USER.initials;
+  const [isEditing, setIsEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(
+    null
+  );
+
+  const [fullName, setFullName] = useState(user?.full_name || '');
+  const [username, setUsername] = useState(user?.username || '');
+  const [gender, setGender] = useState(user?.gender || 'female');
+  const [age, setAge] = useState(String(user?.age || 22));
+  const [lookingFor, setLookingFor] = useState(user?.preferred_gender || 'any');
+  const [preferredAgeMin, setPreferredAgeMin] = useState(
+    user?.preferred_age_min ? String(user.preferred_age_min) : ''
+  );
+  const [preferredAgeMax, setPreferredAgeMax] = useState(
+    user?.preferred_age_max ? String(user.preferred_age_max) : ''
+  );
+  const [preferredCountries, setPreferredCountries] = useState(
+    (user?.preferred_countries || []).join(', ')
+  );
+  const [excludedCountries, setExcludedCountries] = useState(
+    (user?.avoided_countries || []).join(', ')
+  );
+  const [bio, setBio] = useState(
+    user?.bio || 'Collecting warm letters, sunsets, and late-night thoughts.'
+  );
+  const [hobbies, setHobbies] = useState(
+    (user?.hobbies?.length ? user.hobbies : ['Photography', 'Music', 'Journaling']).join(', ')
+  );
+  const [intent, setIntent] = useState(user?.relationship_intent || 'Meaningful conversations');
+  const [location, setLocation] = useState(user?.country || '');
+
+  const initials = (user?.full_name || user?.username || 'B').slice(0, 2).toUpperCase();
+
+  const handleToggleEdit = async () => {
+    if (!isEditing) {
+      setFullName(user?.full_name || '');
+      setUsername(user?.username || '');
+      setGender(user?.gender || 'female');
+      setAge(String(user?.age || 22));
+      setLookingFor(user?.preferred_gender || 'any');
+      setPreferredAgeMin(user?.preferred_age_min ? String(user.preferred_age_min) : '');
+      setPreferredAgeMax(user?.preferred_age_max ? String(user.preferred_age_max) : '');
+      setPreferredCountries((user?.preferred_countries || []).join(', '));
+      setExcludedCountries((user?.avoided_countries || []).join(', '));
+      setBio(user?.bio || bio);
+      setHobbies(user?.hobbies?.length ? user.hobbies.join(', ') : hobbies);
+      setIntent(user?.relationship_intent || intent);
+      setLocation(user?.country || '');
+      setFeedback(null);
+      setIsEditing(true);
+      return;
+    }
+
+    setSaving(true);
+    setFeedback(null);
+    try {
+      await saveProfile({
+        username: username.trim(),
+        full_name: fullName.trim() || null,
+        gender,
+        age: Number(age) || 22,
+        country: location.trim() || null,
+        preferred_gender: lookingFor,
+        preferred_age_min: preferredAgeMin.trim() ? Number(preferredAgeMin) : null,
+        preferred_age_max: preferredAgeMax.trim() ? Number(preferredAgeMax) : null,
+        preferred_countries: parseList(preferredCountries),
+        avoided_countries: parseList(excludedCountries),
+        bio: bio.trim() || null,
+        hobbies: parseList(hobbies),
+        relationship_intent: intent.trim() || null,
+      });
+      setIsEditing(false);
+      setFeedback({ type: 'success', text: 'Profile updated!' });
+    } catch (error) {
+      setFeedback({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to update profile.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = () => {
+    Alert.alert('Delete Account', 'Permanently delete your Blushby account?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          deleteAccount().catch(() => {});
+        },
+      },
+    ]);
+  };
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <View style={[styles.avatar, { backgroundColor: CURRENT_USER.avatarColor }]}>
+          <View style={[styles.avatar, { backgroundColor: colors.accent }]}>
             <Text style={styles.avatarText}>{initials}</Text>
           </View>
-          <Text style={[styles.name, { color: colors.text }]}>{fullName}</Text>
+          <Text style={[styles.name, { color: colors.text }]}>
+            {user?.full_name || user?.username}
+          </Text>
           <Text style={[styles.handle, { color: colors.textSecondary }]}>
-            {handle} · {location}
+            @{user?.username} · {user?.country || 'Location not set'}
           </Text>
 
           <Pressable
-            onPress={() => setIsEditing((prev) => !prev)}
+            onPress={handleToggleEdit}
+            disabled={saving}
             style={[
               styles.editBtn,
               {
@@ -54,18 +160,42 @@ export default function ProfileScreen() {
               },
             ]}>
             <Text style={[styles.editBtnText, { color: isEditing ? '#FFFFFF' : colors.accent }]}>
-              {isEditing ? 'Save Profile' : 'Edit Profile'}
+              {saving ? 'Saving...' : isEditing ? 'Save Profile' : 'Edit Profile'}
             </Text>
           </Pressable>
         </View>
 
+        {feedback ? (
+          <View
+            style={[
+              styles.alertBox,
+              {
+                backgroundColor: feedback.type === 'error' ? '#FEF2F2' : '#ECFDF5',
+                borderColor: feedback.type === 'error' ? '#FECACA' : '#A7F3D0',
+              },
+            ]}>
+            <Text
+              style={{
+                color: feedback.type === 'error' ? '#DC2626' : '#059669',
+                fontSize: 13,
+                fontWeight: '600',
+              }}>
+              {feedback.text}
+            </Text>
+          </View>
+        ) : null}
+
         <View style={styles.balanceRow}>
           <View style={[styles.balanceCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.balanceVal, { color: colors.accent }]}>120</Text>
+            <Text style={[styles.balanceVal, { color: colors.accent }]}>
+              {user?.coins_balance ?? 120}
+            </Text>
             <Text style={[styles.balanceLbl, { color: colors.textSecondary }]}>Coins Balance</Text>
           </View>
           <View style={[styles.balanceCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.balanceVal, { color: colors.accent }]}>450</Text>
+            <Text style={[styles.balanceVal, { color: colors.accent }]}>
+              {user?.hype_points ?? 0}
+            </Text>
             <Text style={[styles.balanceLbl, { color: colors.textSecondary }]}>Hype Points</Text>
           </View>
         </View>
@@ -82,21 +212,22 @@ export default function ProfileScreen() {
                 style={[styles.input, { color: colors.text, borderColor: colors.border }]}
               />
 
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Handle</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Username</Text>
               <TextInput
-                value={handle}
-                onChangeText={setHandle}
+                value={username}
+                onChangeText={setUsername}
+                autoCapitalize="none"
                 style={[styles.input, { color: colors.text, borderColor: colors.border }]}
               />
 
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Gender</Text>
               <View style={styles.pillRow}>
                 {GENDERS.map((item) => {
-                  const active = gender === item;
+                  const active = gender === item.value;
                   return (
                     <Pressable
-                      key={item}
-                      onPress={() => setGender(item)}
+                      key={item.value}
+                      onPress={() => setGender(item.value)}
                       style={[
                         styles.pill,
                         {
@@ -105,7 +236,7 @@ export default function ProfileScreen() {
                         },
                       ]}>
                       <Text style={{ color: active ? colors.accent : colors.textSecondary, fontWeight: '600' }}>
-                        {item}
+                        {item.label}
                       </Text>
                     </Pressable>
                   );
@@ -123,11 +254,11 @@ export default function ProfileScreen() {
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Looking For</Text>
               <View style={styles.pillRow}>
                 {LOOKING_FOR.map((item) => {
-                  const active = lookingFor === item;
+                  const active = lookingFor === item.value;
                   return (
                     <Pressable
-                      key={item}
-                      onPress={() => setLookingFor(item)}
+                      key={item.value}
+                      onPress={() => setLookingFor(item.value)}
                       style={[
                         styles.pill,
                         {
@@ -136,24 +267,41 @@ export default function ProfileScreen() {
                         },
                       ]}>
                       <Text style={{ color: active ? colors.accent : colors.textSecondary, fontWeight: '600' }}>
-                        {item}
+                        {item.label}
                       </Text>
                     </Pressable>
                   );
                 })}
               </View>
 
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Preferred Age Range</Text>
-              <TextInput
-                value={ageRange}
-                onChangeText={setAgeRange}
-                style={[styles.input, { color: colors.text, borderColor: colors.border }]}
-              />
+              <View style={styles.balanceRow}>
+                <View style={styles.flex}>
+                  <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Min Age</Text>
+                  <TextInput
+                    value={preferredAgeMin}
+                    onChangeText={setPreferredAgeMin}
+                    keyboardType="number-pad"
+                    placeholder="18"
+                    style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+                  />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Max Age</Text>
+                  <TextInput
+                    value={preferredAgeMax}
+                    onChangeText={setPreferredAgeMax}
+                    keyboardType="number-pad"
+                    placeholder="35"
+                    style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+                  />
+                </View>
+              </View>
 
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Preferred Countries</Text>
               <TextInput
                 value={preferredCountries}
                 onChangeText={setPreferredCountries}
+                placeholder="India, Japan, France"
                 style={[styles.input, { color: colors.text, borderColor: colors.border }]}
               />
 
@@ -161,6 +309,7 @@ export default function ProfileScreen() {
               <TextInput
                 value={excludedCountries}
                 onChangeText={setExcludedCountries}
+                placeholder="Optional"
                 style={[styles.input, { color: colors.text, borderColor: colors.border }]}
               />
 
@@ -190,7 +339,7 @@ export default function ProfileScreen() {
                 style={[styles.input, { color: colors.text, borderColor: colors.border }]}
               />
 
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Location / City</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Location / Country</Text>
               <TextInput
                 value={location}
                 onChangeText={setLocation}
@@ -199,22 +348,59 @@ export default function ProfileScreen() {
             </View>
           ) : (
             <View style={styles.detailsList}>
-              <DetailRow label="Gender & Age" value={`${gender}, ${age}`} colors={colors} />
-              <DetailRow label="Looking For" value={`${lookingFor} · ${ageRange}`} colors={colors} />
-              <DetailRow label="Preferred Countries" value={preferredCountries} colors={colors} />
-              <DetailRow label="Excluded Countries" value={excludedCountries} colors={colors} />
-              <DetailRow label="Bio" value={bio} colors={colors} />
-              <DetailRow label="Hobbies & Interests" value={hobbies} colors={colors} />
-              <DetailRow label="Relationship Intent" value={intent} colors={colors} />
+              <DetailRow
+                label="Gender & Age"
+                value={`${formatGender(user?.gender)}, ${user?.age ?? '—'}`}
+                colors={colors}
+              />
+              <DetailRow
+                label="Looking For"
+                value={`${formatGender(user?.preferred_gender || 'any')}${
+                  user?.preferred_age_min || user?.preferred_age_max
+                    ? ` · ${user?.preferred_age_min || 18}–${user?.preferred_age_max || 99}`
+                    : ''
+                }`}
+                colors={colors}
+              />
+              <DetailRow
+                label="Preferred Countries"
+                value={user?.preferred_countries?.length ? user.preferred_countries.join(', ') : 'Any'}
+                colors={colors}
+              />
+              <DetailRow
+                label="Excluded Countries"
+                value={user?.avoided_countries?.length ? user.avoided_countries.join(', ') : 'None'}
+                colors={colors}
+              />
+              <DetailRow label="Bio" value={user?.bio || bio} colors={colors} />
+              <DetailRow
+                label="Hobbies & Interests"
+                value={user?.hobbies?.length ? user.hobbies.join(', ') : hobbies}
+                colors={colors}
+              />
+              <DetailRow
+                label="Relationship Intent"
+                value={user?.relationship_intent || intent}
+                colors={colors}
+              />
             </View>
           )}
         </View>
 
         <View style={[styles.infoCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Settings</Text>
-          <Text style={[styles.settingSub, { color: colors.textSecondary }]}>
-            Privacy preferences, preferred countries, and account settings will appear here.
-          </Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Account</Text>
+          <View style={styles.balanceRow}>
+            <Pressable
+              onPress={signOut}
+              style={[styles.accountBtn, { borderColor: colors.border }]}>
+              <Text style={[styles.accountBtnText, { color: colors.text }]}>Sign Out</Text>
+            </Pressable>
+            <Pressable
+              onPress={handleDelete}
+              style={[styles.accountBtn, { borderColor: '#FECACA', backgroundColor: '#FEF2F2' }]}>
+              <Text style={[styles.accountBtnText, { color: '#DC2626' }]}>Delete Account</Text>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -240,6 +426,7 @@ function DetailRow({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
+  flex: { flex: 1 },
   content: {
     padding: Spacing.three,
     gap: 14,
@@ -279,6 +466,11 @@ const styles = StyleSheet.create({
   editBtnText: {
     fontSize: 13,
     fontWeight: '700',
+  },
+  alertBox: {
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   balanceRow: {
     flexDirection: 'row',
@@ -345,8 +537,15 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     lineHeight: 20,
   },
-  settingSub: {
+  accountBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  accountBtnText: {
     fontSize: 13.5,
-    lineHeight: 19,
+    fontWeight: '700',
   },
 });

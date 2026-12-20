@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -14,7 +14,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PostmanCharacter } from '@/components/postman/PostmanCharacter';
 import { Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/authContext';
 import { useTheme } from '@/hooks/useTheme';
+import {
+  fetchInboxLetters,
+  fetchSentLetters,
+  openInboxLetter,
+  recallSentLetter,
+  sendLetter,
+} from '@/lib/api';
 
 const LETTER_COLORS = [
   { id: 'ivory', label: 'Ivory Cream', bg: '#FFFDF7', text: '#1F1633' },
@@ -131,6 +139,7 @@ const INITIAL_SENT: LetterItem[] = [
 
 export default function HomeScreen() {
   const colors = useTheme();
+  const { accessToken } = useAuth();
   const [view, setView] = useState<HomeView>('compose');
   const [letterColor, setLetterColor] = useState(LETTER_COLORS[1]);
   const [envelopeColor, setEnvelopeColor] = useState(ENVELOPE_COLORS[1]);
@@ -147,9 +156,79 @@ export default function HomeScreen() {
   const [openedId, setOpenedId] = useState<string | null>(null);
   const [expandedRecipientId, setExpandedRecipientId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!accessToken) return;
+    let cancelled = false;
+    const findColor = <T extends { id: string }>(list: T[], id: string, fallback: T) =>
+      list.find((c) => c.id === id) || fallback;
+
+    Promise.all([fetchInboxLetters(accessToken), fetchSentLetters(accessToken)])
+      .then(([inboxData, sentData]) => {
+        if (cancelled) return;
+        setInbox(
+          inboxData.map((item) => ({
+            id: item.id,
+            peer: item.sender
+              ? `${item.sender.full_name || item.sender.username}${item.sender.country ? ` · ${item.sender.country}` : ''}`
+              : 'Secret Postman',
+            message: item.message,
+            letterColor: findColor(LETTER_COLORS, item.letter_color, LETTER_COLORS[1]),
+            envelopeColor: findColor(ENVELOPE_COLORS, item.envelope_color, ENVELOPE_COLORS[1]),
+            shine: item.shine_effect || 'shimmer',
+            timeAgo: new Date(item.created_at).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            opened: item.is_opened,
+          }))
+        );
+        setSent(
+          sentData.map((item) => ({
+            id: item.id,
+            peer: item.recipient?.full_name || item.recipient?.username || 'Awaiting Match',
+            recipient: item.recipient
+              ? {
+                  name: item.recipient.full_name || item.recipient.username,
+                  handle: `@${item.recipient.username}`,
+                  initials: (item.recipient.full_name || item.recipient.username)
+                    .slice(0, 2)
+                    .toUpperCase(),
+                  color: '#8B5CF6',
+                  location: item.recipient.country || 'World',
+                  bio: item.recipient.bio || 'Blushby member',
+                }
+              : {
+                  name: 'Awaiting Match',
+                  handle: '@postman_queue',
+                  initials: 'PM',
+                  color: '#EC4899',
+                  location: 'In Postman Bag',
+                  bio: 'The Postman will deliver this as soon as a recipient joins.',
+                },
+            message: item.message,
+            letterColor: findColor(LETTER_COLORS, item.letter_color, LETTER_COLORS[0]),
+            envelopeColor: findColor(ENVELOPE_COLORS, item.envelope_color, ENVELOPE_COLORS[0]),
+            shine: item.shine_effect || 'shimmer',
+            timeAgo: new Date(item.created_at).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            status: item.status,
+          }))
+        );
+      })
+      .catch(() => {
+        // Keep sample data if letters endpoint is not deployed yet
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken]);
+
   const unreadCount = inbox.filter((item) => !item.opened).length;
 
-  const handleSend = () => {
+  const handleSend = async () => {
     setFeedback(null);
     const trimmed = message.trim();
     if (!trimmed) {
@@ -158,42 +237,119 @@ export default function HomeScreen() {
     }
 
     setIsSending(true);
-    setTimeout(() => {
-      const assignedRecipient =
-        SAMPLE_RECIPIENTS[Math.floor(Math.random() * SAMPLE_RECIPIENTS.length)];
-      const newLetter: LetterItem = {
-        id: `sent-${Date.now()}`,
-        peer: assignedRecipient.name,
-        recipient: assignedRecipient,
-        message: trimmed,
-        letterColor,
-        envelopeColor,
-        shine,
-        timeAgo: 'Just now',
-        status: 'in_transit',
-      };
-      setSent((prev) => [newLetter, ...prev]);
-      setMessage('');
+    try {
+      if (accessToken) {
+        const created = await sendLetter(accessToken, {
+          message: trimmed,
+          letter_color: letterColor.id,
+          envelope_color: envelopeColor.id,
+          shine_effect: shine,
+          mood_stamp: 'love',
+        });
+        const newItem: LetterItem = {
+          id: created.id,
+          peer: created.recipient?.full_name || created.recipient?.username || 'Awaiting Match',
+          recipient: created.recipient
+            ? {
+                name: created.recipient.full_name || created.recipient.username,
+                handle: `@${created.recipient.username}`,
+                initials: (created.recipient.full_name || created.recipient.username)
+                  .slice(0, 2)
+                  .toUpperCase(),
+                color: '#8B5CF6',
+                location: created.recipient.country || 'World',
+                bio: created.recipient.bio || 'Blushby member',
+              }
+            : {
+                name: 'Awaiting Match',
+                handle: '@postman_queue',
+                initials: 'PM',
+                color: '#EC4899',
+                location: 'In Postman Bag',
+                bio: 'The Postman will deliver this as soon as a recipient joins.',
+              },
+          message: created.message,
+          letterColor,
+          envelopeColor,
+          shine,
+          timeAgo: 'Just now',
+          status: created.status,
+        };
+        setSent((prev) => [newItem, ...prev]);
+        setMessage('');
+        setView('sent');
+        setFeedback({
+          type: 'success',
+          text: 'Letter handed to the Postman! You can recall it while it is in transit.',
+        });
+        return;
+      }
+    } catch {
+      // Fallback to local state if endpoint is unavailable
+    } finally {
       setIsSending(false);
-      setView('sent');
-      setFeedback({
-        type: 'success',
-        text: 'Letter handed to the Postman! You can recall it while it is in transit.',
-      });
-    }, 600);
+    }
+
+    const assignedRecipient =
+      SAMPLE_RECIPIENTS[Math.floor(Math.random() * SAMPLE_RECIPIENTS.length)];
+    const newLetter: LetterItem = {
+      id: `sent-${Date.now()}`,
+      peer: assignedRecipient.name,
+      recipient: assignedRecipient,
+      message: trimmed,
+      letterColor,
+      envelopeColor,
+      shine,
+      timeAgo: 'Just now',
+      status: 'in_transit',
+    };
+    setSent((prev) => [newLetter, ...prev]);
+    setMessage('');
+    setView('sent');
+    setFeedback({
+      type: 'success',
+      text: 'Letter handed to the Postman! You can recall it while it is in transit.',
+    });
   };
 
-  const handleOpenInbox = (id: string) => {
+  const handleOpenInbox = async (id: string) => {
     setOpenedId((prev) => (prev === id ? null : id));
     setInbox((prev) => prev.map((item) => (item.id === id ? { ...item, opened: true } : item)));
+    if (accessToken && !id.startsWith('in-')) {
+      try {
+        await openInboxLetter(accessToken, id);
+      } catch {
+        // Ignore optimistic error
+      }
+    }
   };
 
-  const handleRecall = (id: string) => {
+  const handleRecall = async (id: string) => {
     const target = sent.find((item) => item.id === id);
     if (!target) return;
     if (target.status !== 'in_transit') {
       setFeedback({ type: 'error', text: 'Delivered letters cannot be recalled.' });
       return;
+    }
+    if (accessToken && !id.startsWith('sent-')) {
+      try {
+        const res = await recallSentLetter(accessToken, id);
+        setSent((prev) =>
+          prev.map((item) =>
+            item.id === id
+              ? { ...item, status: (res.status as LetterItem['status']) || 'recalled' }
+              : item
+          )
+        );
+        setFeedback({ type: 'success', text: res.detail });
+        return;
+      } catch (error) {
+        setFeedback({
+          type: 'error',
+          text: error instanceof Error ? error.message : 'Failed to recall letter.',
+        });
+        return;
+      }
     }
     setSent((prev) =>
       prev.map((item) => (item.id === id ? { ...item, status: 'recalled' } : item))
