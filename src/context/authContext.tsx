@@ -89,14 +89,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signIn = async (email: string, password: string) => {
     const data = await loginUser({ email, password });
     const token = data.access_token || '';
+    if (!token) {
+      throw new Error(
+        data.email_confirmation_required
+          ? 'Please confirm your email before signing in.'
+          : 'Login did not return an access token.'
+      );
+    }
     writeStoredToken(token);
     setAccessToken(token);
     if (data.user) {
       setUser(data.user);
-    } else if (token) {
-      const profile = await fetchCurrentUser(token);
-      setUser(profile);
+      return;
     }
+    const profile = await fetchCurrentUser(token);
+    setUser(profile);
   };
 
   const signUp: AuthContextValue['signUp'] = async (payload) => {

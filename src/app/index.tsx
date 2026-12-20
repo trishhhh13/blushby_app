@@ -366,10 +366,10 @@ export default function HomeScreen() {
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-          <View style={[styles.heroCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.heroCard, { backgroundColor: '#3B1764', borderColor: '#6D28D9' }]}>
             <PostmanCharacter sending={isSending} />
-            <Text style={[styles.heroTitle, { color: colors.text }]}>Blushby Postman</Text>
-            <Text style={[styles.heroSub, { color: colors.textSecondary }]}>
+            <Text style={[styles.heroTitle, { color: '#FFFFFF' }]}>Blushby Postman</Text>
+            <Text style={[styles.heroSub, { color: '#F5D0FE' }]}>
               Craft a customized letter and hand it to the Postman, or open letters delivered to you.
             </Text>
 
