@@ -192,3 +192,71 @@ export function recallSentLetter(accessToken: string, letterId: string) {
     }
   );
 }
+
+export interface MatchFindResponse {
+  conversation_id: string;
+  alias: string;
+  initials: string;
+  city: string;
+  vibe: string;
+  color: string;
+}
+
+export interface ApiChatMessage {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  from_me: boolean;
+  text: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface ApiConversationSummary {
+  id: string;
+  peer_name: string;
+  peer_initials: string;
+  peer_color: string;
+  is_anonymous: boolean;
+  latest_message?: string | null;
+  latest_at?: string | null;
+  unread_count: number;
+}
+
+export interface ApiConversationDetail {
+  id: string;
+  peer_name: string;
+  peer_initials: string;
+  peer_color: string;
+  is_anonymous: boolean;
+  messages: ApiChatMessage[];
+}
+
+export function findAnonymousMatch(accessToken: string) {
+  return request<MatchFindResponse>('/api/v1/matches/find', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}
+
+export function fetchConversations(accessToken: string) {
+  return request<ApiConversationSummary[]>('/api/v1/chats', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}
+
+export function fetchConversationDetail(accessToken: string, conversationId: string) {
+  return request<ApiConversationDetail>(`/api/v1/chats/${conversationId}`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}
+
+export function sendChatMessage(accessToken: string, conversationId: string, text: string) {
+  return request<ApiChatMessage>(`/api/v1/chats/${conversationId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ text }),
+  });
+}

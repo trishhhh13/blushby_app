@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Spacing } from '@/constants/theme';
@@ -69,6 +69,8 @@ export default function ProfileScreen() {
   );
   const [intent, setIntent] = useState(user?.relationship_intent || 'Meaningful conversations');
   const [location, setLocation] = useState(user?.country || '');
+  const [letterAlerts, setLetterAlerts] = useState(true);
+  const [anonymousMode, setAnonymousMode] = useState(true);
 
   const initials = (user?.full_name || user?.username || 'B').slice(0, 2).toUpperCase();
 
@@ -138,31 +140,34 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <View style={[styles.avatar, { backgroundColor: colors.accent }]}>
-            <Text style={styles.avatarText}>{initials}</Text>
-          </View>
-          <Text style={[styles.name, { color: colors.text }]}>
-            {user?.full_name || user?.username}
-          </Text>
-          <Text style={[styles.handle, { color: colors.textSecondary }]}>
-            @{user?.username} · {user?.country || 'Location not set'}
-          </Text>
-
-          <Pressable
-            onPress={handleToggleEdit}
-            disabled={saving}
-            style={[
-              styles.editBtn,
-              {
-                borderColor: isEditing ? colors.accent : colors.border,
-                backgroundColor: isEditing ? colors.accent : colors.card,
-              },
-            ]}>
-            <Text style={[styles.editBtnText, { color: isEditing ? '#FFFFFF' : colors.accent }]}>
-              {saving ? 'Saving...' : isEditing ? 'Save Profile' : 'Edit Profile'}
+        <View style={[styles.bannerCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.coverBanner, { backgroundColor: colors.accent }]} />
+          <View style={styles.header}>
+            <View style={[styles.avatar, styles.avatarLift, { backgroundColor: '#EC4899' }]}>
+              <Text style={styles.avatarText}>{initials}</Text>
+            </View>
+            <Text style={[styles.name, { color: colors.text }]}>
+              {user?.full_name || user?.username}
             </Text>
-          </Pressable>
+            <Text style={[styles.handle, { color: colors.textSecondary }]}>
+              @{user?.username} · {user?.country || 'Location not set'}
+            </Text>
+
+            <Pressable
+              onPress={handleToggleEdit}
+              disabled={saving}
+              style={[
+                styles.editBtn,
+                {
+                  borderColor: isEditing ? colors.accent : colors.border,
+                  backgroundColor: isEditing ? colors.accent : colors.card,
+                },
+              ]}>
+              <Text style={[styles.editBtnText, { color: isEditing ? '#FFFFFF' : colors.accent }]}>
+                {saving ? 'Saving...' : isEditing ? 'Save Profile' : 'Edit Profile'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {feedback ? (
@@ -388,7 +393,27 @@ export default function ProfileScreen() {
         </View>
 
         <View style={[styles.infoCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Account</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Settings &amp; Account</Text>
+          <View style={styles.settingRow}>
+            <View style={styles.flex}>
+              <Text style={[styles.settingTitle, { color: colors.text }]}>Letter Delivery Alerts</Text>
+              <Text style={[styles.settingSub, { color: colors.textSecondary }]}>
+                Notify when the Postman delivers a letter
+              </Text>
+            </View>
+            <Switch value={letterAlerts} onValueChange={setLetterAlerts} />
+          </View>
+          <View style={styles.settingRow}>
+            <View style={styles.flex}>
+              <Text style={[styles.settingTitle, { color: colors.text }]}>
+                Protect Identity in Match
+              </Text>
+              <Text style={[styles.settingSub, { color: colors.textSecondary }]}>
+                Stay anonymous until you choose to reveal
+              </Text>
+            </View>
+            <Switch value={anonymousMode} onValueChange={setAnonymousMode} />
+          </View>
           <View style={styles.balanceRow}>
             <Pressable
               onPress={signOut}
@@ -435,7 +460,33 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 8,
+    paddingBottom: 16,
+    paddingHorizontal: 14,
+  },
+  bannerCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  coverBanner: {
+    height: 74,
+  },
+  avatarLift: {
+    marginTop: -38,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+  },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  settingTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  settingSub: {
+    fontSize: 12,
   },
   avatar: {
     width: 76,

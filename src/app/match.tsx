@@ -5,19 +5,48 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-nativ
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/authContext';
 import { useTheme } from '@/hooks/useTheme';
+import { findAnonymousMatch } from '@/lib/api';
 
 const SAMPLE_MATCHES = [
-  { city: 'Tokyo, Japan', alias: 'Midnight Tea', initials: 'MT', color: '#EC4899' },
-  { city: 'Paris, France', alias: 'Velvet Sky', initials: 'VS', color: '#8B5CF6' },
-  { city: 'Seoul, South Korea', alias: 'Cloud Nine', initials: 'CN', color: '#0EA5E9' },
-  { city: 'Jaipur, India', alias: 'Rose Quartz', initials: 'RQ', color: '#F59E0B' },
+  {
+    city: 'Tokyo, Japan',
+    alias: 'Midnight Tea',
+    initials: 'MT',
+    color: '#EC4899',
+    vibe: 'Rainy jazz & late-night street photography',
+  },
+  {
+    city: 'Paris, France',
+    alias: 'Velvet Sky',
+    initials: 'VS',
+    color: '#8B5CF6',
+    vibe: 'Old bookstores, espresso & handwritten notes',
+  },
+  {
+    city: 'Seoul, South Korea',
+    alias: 'Cloud Nine',
+    initials: 'CN',
+    color: '#0EA5E9',
+    vibe: 'Indie playlists & rooftop sunsets',
+  },
+  {
+    city: 'Jaipur, India',
+    alias: 'Rose Quartz',
+    initials: 'RQ',
+    color: '#F59E0B',
+    vibe: 'Chai talks, poetry & starry skies',
+  },
 ];
 
 export default function AnonymousMatchScreen() {
   const colors = useTheme();
+  const { accessToken } = useAuth();
   const [status, setStatus] = useState<'idle' | 'searching' | 'found'>('idle');
-  const [match, setMatch] = useState<(typeof SAMPLE_MATCHES)[number] | null>(null);
+  const [match, setMatch] = useState<
+    (typeof SAMPLE_MATCHES)[number] & { conversationId?: string } | null
+  >(null);
   const [spinAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -44,21 +73,40 @@ export default function AnonymousMatchScreen() {
     outputRange: ['0deg', '360deg'],
   });
 
-  const handleFindMatch = () => {
+  const handleFindMatch = async () => {
     setStatus('searching');
     setMatch(null);
+
+    if (accessToken) {
+      try {
+        const res = await findAnonymousMatch(accessToken);
+        setMatch({
+          conversationId: res.conversation_id,
+          city: res.city,
+          alias: res.alias,
+          initials: res.initials,
+          color: res.color,
+          vibe: res.vibe,
+        });
+        setStatus('found');
+        return;
+      } catch {
+        // Fallback to sample match if no other users or endpoint not deployed yet
+      }
+    }
+
     setTimeout(() => {
       const pick = SAMPLE_MATCHES[Math.floor(Math.random() * SAMPLE_MATCHES.length)];
       setMatch(pick);
       setStatus('found');
-    }, 1600);
+    }, 1400);
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: '#130B29' }]} edges={['top']}>
       <View style={styles.container}>
-        <Text style={[styles.title, { color: colors.text }]}>Anonymous Match</Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+        <Text style={[styles.title, { color: '#FFFFFF' }]}>Anonymous Match</Text>
+        <Text style={[styles.subtitle, { color: '#DDD6FE' }]}>
           Spin the globe to connect with someone new around the world anonymously.
         </Text>
 
@@ -85,22 +133,29 @@ export default function AnonymousMatchScreen() {
         ) : null}
 
         {status === 'found' && match ? (
-          <View style={[styles.matchCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.matchCard, { backgroundColor: '#1E1142', borderColor: '#4C1D95' }]}>
             <View style={styles.matchRow}>
               <View style={[styles.avatar, { backgroundColor: match.color }]}>
                 <Text style={styles.avatarText}>{match.initials}</Text>
               </View>
-              <View>
-                <Text style={[styles.alias, { color: colors.text }]}>{match.alias}</Text>
-                <Text style={[styles.city, { color: colors.textSecondary }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.alias, { color: '#FFFFFF' }]}>{match.alias}</Text>
+                <Text style={[styles.city, { color: '#DDD6FE' }]}>
                   Matched in {match.city}
                 </Text>
               </View>
             </View>
+            <Text style={{ color: '#E9D5FF', fontSize: 13 }}>{match.vibe}</Text>
 
             <View style={styles.btnRow}>
               <Pressable
-                onPress={() => router.push('/chats')}
+                onPress={() =>
+                  router.push(
+                    match.conversationId
+                      ? `/chats?conversationId=${match.conversationId}`
+                      : '/chats'
+                  )
+                }
                 style={[styles.primaryBtn, { backgroundColor: colors.accent }]}>
                 <Text style={styles.primaryBtnText}>Start Anonymous Chat</Text>
               </Pressable>

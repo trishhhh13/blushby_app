@@ -47,6 +47,13 @@ const SHINE_EFFECTS = [
   { id: 'iridescent', label: 'Iridescent Glow' },
 ] as const;
 
+const MOOD_STAMPS = [
+  { id: 'love', label: '💌 Love Note' },
+  { id: 'midnight', label: '🌙 Midnight Thought' },
+  { id: 'coffee', label: '☕ Coffee Vibe' },
+  { id: 'wish', label: '✨ Secret Wish' },
+] as const;
+
 type ShineEffect = (typeof SHINE_EFFECTS)[number]['id'];
 type HomeView = 'compose' | 'inbox' | 'sent';
 
@@ -144,6 +151,7 @@ export default function HomeScreen() {
   const [letterColor, setLetterColor] = useState(LETTER_COLORS[1]);
   const [envelopeColor, setEnvelopeColor] = useState(ENVELOPE_COLORS[1]);
   const [shine, setShine] = useState<ShineEffect>('shimmer');
+  const [mood, setMood] = useState<(typeof MOOD_STAMPS)[number]>(MOOD_STAMPS[0]);
   const [message, setMessage] = useState('');
   const [showPreview, setShowPreview] = useState(true);
   const [isSending, setIsSending] = useState(false);
@@ -244,7 +252,7 @@ export default function HomeScreen() {
           letter_color: letterColor.id,
           envelope_color: envelopeColor.id,
           shine_effect: shine,
-          mood_stamp: 'love',
+          mood_stamp: mood.id,
         });
         const newItem: LetterItem = {
           id: created.id,
@@ -521,6 +529,33 @@ export default function HomeScreen() {
                 })}
               </View>
 
+              <Text style={[styles.label, { color: colors.text }]}>Mood Stamp</Text>
+              <View style={styles.chipRow}>
+                {MOOD_STAMPS.map((item) => {
+                  const active = mood.id === item.id;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => setMood(item)}
+                      style={[
+                        styles.chip,
+                        {
+                          backgroundColor: active ? colors.accentSoft : colors.backgroundElement,
+                          borderColor: active ? colors.accent : colors.border,
+                        },
+                      ]}>
+                      <Text
+                        style={[
+                          styles.chipText,
+                          { color: active ? colors.accent : colors.textSecondary },
+                        ]}>
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
               <Text style={[styles.label, { color: colors.text }]}>Your Message</Text>
               <TextInput
                 value={message}
@@ -560,7 +595,16 @@ export default function HomeScreen() {
 
               {showPreview ? (
                 <View style={[styles.envelopePreview, { backgroundColor: envelopeColor.bg }]}>
+                  <View style={styles.waxSeal}>
+                    <Ionicons name="heart" size={13} color="#FFFFFF" />
+                  </View>
                   <View style={[styles.paperPreview, { backgroundColor: letterColor.bg }]}>
+                    <View style={styles.previewMetaRow}>
+                      <Text style={styles.airmailLabel}>BLUSHBY AIRMAIL</Text>
+                      <Text style={[styles.shineBadgeText, { textTransform: 'none' }]}>
+                        {mood.label}
+                      </Text>
+                    </View>
                     {shine !== 'none' ? (
                       <View style={styles.shineBadge}>
                         <Ionicons name="sparkles" size={12} color="#7C3AED" />
@@ -817,6 +861,31 @@ const styles = StyleSheet.create({
   envelopePreview: {
     borderRadius: 16,
     padding: 14,
+    paddingTop: 22,
+    position: 'relative',
+  },
+  waxSeal: {
+    position: 'absolute',
+    top: 8,
+    alignSelf: 'center',
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#EC4899',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  previewMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  airmailLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    color: '#7C3AED',
   },
   paperPreview: {
     borderRadius: 12,
