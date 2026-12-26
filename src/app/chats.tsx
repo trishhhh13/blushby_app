@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -75,7 +76,22 @@ export default function ChatsScreen() {
   const [chats, setChats] = useState<Conversation[]>(INITIAL_CHATS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [androidKbHeight, setAndroidKbHeight] = useState(0);
   const activeId = selectedId === '' ? null : (selectedId ?? conversationId ?? null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      setAndroidKbHeight(Math.max(0, e.endCoordinates.height - 56));
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setAndroidKbHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -215,8 +231,9 @@ export default function ChatsScreen() {
 
       {activeChat ? (
         <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          style={[styles.flex, Platform.OS === 'android' ? { paddingBottom: androidKbHeight } : null]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
           <ScrollView contentContainerStyle={styles.thread}>
             {activeChat.messages.map((msg) => (
               <View

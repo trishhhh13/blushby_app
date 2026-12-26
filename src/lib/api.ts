@@ -106,6 +106,20 @@ export function signupUser(payload: {
   });
 }
 
+export function forgotPassword(email: string) {
+  return request<{ ok: boolean; detail: string }>('/api/v1/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function resetPassword(accessToken: string, newPassword: string) {
+  return request<{ ok: boolean; detail: string }>('/api/v1/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ access_token: accessToken, new_password: newPassword }),
+  });
+}
+
 export function fetchCurrentUser(accessToken: string) {
   return request<UserProfile>('/api/v1/users/me', {
     method: 'GET',

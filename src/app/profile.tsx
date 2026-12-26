@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Spacing } from '@/constants/theme';
@@ -71,6 +71,21 @@ export default function ProfileScreen() {
   const [location, setLocation] = useState(user?.country || '');
   const [letterAlerts, setLetterAlerts] = useState(true);
   const [anonymousMode, setAnonymousMode] = useState(true);
+  const [androidKbHeight, setAndroidKbHeight] = useState(0);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      setAndroidKbHeight(Math.max(0, e.endCoordinates.height - 56));
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setAndroidKbHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const initials = (user?.full_name || user?.username || 'B').slice(0, 2).toUpperCase();
 
@@ -139,7 +154,9 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: 32 + androidKbHeight }]}
+        keyboardShouldPersistTaps="handled">
         <View style={[styles.bannerCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={[styles.coverBanner, { backgroundColor: colors.accent }]} />
           <View style={styles.header}>
