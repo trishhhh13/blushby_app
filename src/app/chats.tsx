@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -20,6 +21,7 @@ import { useTheme } from '@/hooks/useTheme';
 import {
   fetchConversationDetail,
   fetchConversations,
+  leaveAnonymousChat,
   sendChatMessage,
 } from '@/lib/api';
 
@@ -37,6 +39,7 @@ interface Conversation {
   preview: string;
   timeAgo: string;
   unread: boolean;
+  isAnonymous?: boolean;
   messages: ChatMessage[];
 }
 
@@ -114,6 +117,7 @@ export default function ChatsScreen() {
                 })
               : '',
             unread: item.unread_count > 0,
+            isAnonymous: item.is_anonymous,
             messages: [],
           }))
         );
@@ -144,6 +148,7 @@ export default function ChatsScreen() {
             preview: detail.messages[detail.messages.length - 1]?.text || 'Say hello!',
             timeAgo: 'Now',
             unread: false,
+            isAnonymous: detail.is_anonymous,
             messages: detail.messages.map((m) => ({
               id: m.id,
               from: m.from_me ? 'me' : 'them',
@@ -214,19 +219,33 @@ export default function ChatsScreen() {
     );
   };
 
+  const handleBackFromChat = () => {
+    if (activeChat?.isAnonymous) {
+      setChats((prev) => prev.filter((item) => item.id !== activeChat.id));
+      if (accessToken && !activeChat.id.startsWith('c-')) {
+        leaveAnonymousChat(accessToken, activeChat.id).catch(() => {});
+      }
+    }
+    setSelectedId('');
+  };
+
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <Text style={[styles.title, { color: colors.text }]}>
-          {activeChat ? activeChat.name : 'Chats'}
-        </Text>
-        {activeChat ? (
-          <Pressable
-            onPress={() => setSelectedId('')}
-            style={[styles.backBtn, { borderColor: colors.border, backgroundColor: colors.card }]}>
-            <Text style={[styles.backBtnText, { color: colors.text }]}>Back</Text>
-          </Pressable>
-        ) : null}
+        <View style={styles.headerLeft}>
+          {activeChat ? (
+            <Pressable
+              onPress={handleBackFromChat}
+              hitSlop={10}
+              accessibilityLabel="Back to chats"
+              style={styles.backIconBtn}>
+              <Ionicons name="arrow-back" size={22} color={colors.text} />
+            </Pressable>
+          ) : null}
+          <Text style={[styles.title, { color: colors.text }]}>
+            {activeChat ? activeChat.name : 'Chats'}
+          </Text>
+        </View>
       </View>
 
       {activeChat ? (
@@ -340,15 +359,14 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.4,
   },
-  backBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    borderWidth: 1,
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
-  backBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
+  backIconBtn: {
+    padding: 4,
+    borderRadius: 999,
   },
   thread: {
     padding: Spacing.three,

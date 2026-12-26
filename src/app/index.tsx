@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   Keyboard,
@@ -18,6 +19,7 @@ import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/authContext';
 import { useTheme } from '@/hooks/useTheme';
 import {
+  acceptInboxLetter,
   fetchInboxLetters,
   fetchSentLetters,
   openInboxLetter,
@@ -348,6 +350,23 @@ export default function HomeScreen() {
     }
   };
 
+  const handleAcceptLetter = async (id: string) => {
+    if (accessToken && !id.startsWith('in-')) {
+      try {
+        const res = await acceptInboxLetter(accessToken, id);
+        router.push(`/chats?conversationId=${res.conversation_id}`);
+        return;
+      } catch (error) {
+        setFeedback({
+          type: 'error',
+          text: error instanceof Error ? error.message : 'Failed to accept letter.',
+        });
+        return;
+      }
+    }
+    router.push('/chats');
+  };
+
   const handleRecall = async (id: string) => {
     const target = sent.find((item) => item.id === id);
     if (!target) return;
@@ -667,6 +686,11 @@ export default function HomeScreen() {
                           <Text style={[styles.paperText, { color: item.letterColor.text }]}>
                             {item.message}
                           </Text>
+                          <Pressable
+                            onPress={() => handleAcceptLetter(item.id)}
+                            style={[styles.acceptBtn, { backgroundColor: colors.accent }]}>
+                            <Text style={styles.acceptBtnText}>Accept &amp; Chat</Text>
+                          </Pressable>
                         </View>
                       </View>
                     ) : null}
@@ -959,6 +983,17 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   smallBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  acceptBtn: {
+    alignSelf: 'flex-end',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  acceptBtnText: {
+    color: '#FFFFFF',
     fontSize: 12.5,
     fontWeight: '700',
   },

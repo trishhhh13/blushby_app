@@ -197,6 +197,13 @@ export function openInboxLetter(accessToken: string, letterId: string) {
   });
 }
 
+export function acceptInboxLetter(accessToken: string, letterId: string) {
+  return request<{ conversation_id: string }>(`/api/v1/letters/${letterId}/accept`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}
+
 export function recallSentLetter(accessToken: string, letterId: string) {
   return request<{ recalled: boolean; status: string; detail: string }>(
     `/api/v1/letters/${letterId}/recall`,
@@ -272,5 +279,12 @@ export function sendChatMessage(accessToken: string, conversationId: string, tex
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}` },
     body: JSON.stringify({ text }),
+  });
+}
+
+export function leaveAnonymousChat(accessToken: string, conversationId: string) {
+  return request<void>(`/api/v1/chats/${conversationId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${accessToken}` },
   });
 }
